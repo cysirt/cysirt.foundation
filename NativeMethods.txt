@@ -1,0 +1,11 @@
+GetCurrentProcess
+OpenProcessToken
+LookupPrivilegeValue
+LookupPrivilegeName
+GetTokenInformation
+GetStdHandle
+GetConsoleMode
+SetConsoleMode
+AdjustTokenPrivileges
+TOKEN_PRIVILEGES
+WIN32_ERROR
