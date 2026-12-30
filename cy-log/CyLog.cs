@@ -47,6 +47,9 @@ namespace cysirt.foundation
         private volatile ICyLogProvider[] _providers = [];
         private volatile LogLevel _logLevels;
 
+        private volatile Observer[] _observers = [];
+        private volatile LogLevel _observedLevels;
+
         // Flows into tasks started within the scope
         private static readonly AsyncLocal<string?> CurrentScope = new();
 
@@ -72,12 +75,12 @@ namespace cysirt.foundation
         }
 
         /// <summary>
-        /// Checks if a log level is enabled.
+        /// Checks if a log level is enabled or observed.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsEnabled(LogLevel logLevel)
         {
-            return (Instance._logLevels & logLevel) != 0;
+            return ((Instance._logLevels | Instance._observedLevels) & logLevel) != 0;
         }
 
         /// <summary>
@@ -108,6 +111,41 @@ namespace cysirt.foundation
             {
                 instance._providers = [.. instance._providers.Where(item => !ReferenceEquals(item, provider))];
             }
+        }
+
+        /// <summary>
+        /// Passes the entries of the given levels (level, scope, message) to an observer until the returned object is
+        /// disposed, also of levels that are not enabled.
+        /// </summary>
+        public static IDisposable Observe(LogLevel logLevels, Action<LogLevel, string?, string> action)
+        {
+            ArgumentNullException.ThrowIfNull(action);
+
+            var observer = new Observer(logLevels, action);
+
+            SetObservers(observers => [.. observers, observer]);
+
+            return observer;
+        }
+
+        private static void SetObservers(Func<Observer[], Observer[]> change)
+        {
+            var instance = Instance;
+
+            lock (instance._providersLock)
+            {
+                instance._observers = change(instance._observers);
+                instance._observedLevels = instance._observers.Aggregate(LogLevel.None, (levels, item) => levels | item.LogLevels);
+            }
+        }
+
+        private sealed class Observer(LogLevel logLevels, Action<LogLevel, string?, string> action) : IDisposable
+        {
+            public LogLevel LogLevels { get; } = logLevels;
+
+            public Action<LogLevel, string?, string> Action { get; } = action;
+
+            public void Dispose() => SetObservers(observers => [.. observers.Where(item => !ReferenceEquals(item, this))]);
         }
 
         /// <summary>
@@ -166,6 +204,18 @@ namespace cysirt.foundation
             var timestamp = DateTimeOffset.UtcNow;
             var scope = CurrentScope.Value;
             var entry = EscapeControlCharacters(message ?? string.Empty);
+
+            foreach (var observer in Instance._observers)
+            {
+                if ((observer.LogLevels & logLevel) != 0)
+                {
+                    observer.Action(logLevel, scope, entry);
+                }
+            }
+
+            // Observed only
+            if ((Instance._logLevels & logLevel) == 0)
+                return;
 
             foreach (var provider in Instance._providers)
             {
