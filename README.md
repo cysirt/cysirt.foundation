@@ -10,7 +10,7 @@ Shared .NET base library for Windows tools, used by the CYSIRT Kraken forensic d
 - **Windows privileges:** elevation check and enabling of token privileges
 - **Console:** virtual terminal sequences and true colors
 - **WMI:** WQL queries with results in .NET types, without the COM support of .NET that trimming switches off
-- **SQLite:** creating, writing and reading databases with the SQLite library of Windows, no extra dependency (Windows 10 or later)
+- **SQLite:** creating, writing and reading databases with the SQLite library of Windows, no extra dependency (Windows 10, Windows Server 2016 and later)
 - **Helpers:** ISO 8601 UTC timestamps, one-line exception messages and durations
 
 ## Requirements
